@@ -26,6 +26,20 @@ PDFs -> MinIO raw/ -> parse (PyMuPDF / Docling) -> chunk -> embed (Ollama bge-m3
 Airflow orchestrates the whole flow.
 ```
 
+```mermaid
+flowchart LR
+    DL["Download script"] --> RAW["MinIO raw/<br/>NCERT PDFs"]
+    RAW --> H{"SHA-256<br/>seen before?"}
+    H -->|yes| SK["skip"]
+    H -->|no| P["Parse<br/>PyMuPDF + Docling"]
+    P -->|failed| DLQ[("dead-letter table")]
+    P --> C["Chunk<br/>section-aware"]
+    C --> E["Embed<br/>Ollama bge-m3"]
+    E --> V[("Postgres<br/>pgvector + tsvector")]
+    V --> API["FastAPI<br/>/search, /ask"]
+    AF["Airflow"] -.-> P
+```
+
 ## Design decisions
 
 - **Idempotent ingestion:** SHA-256 content hash, exact duplicates are skipped.
